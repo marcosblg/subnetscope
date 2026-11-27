@@ -18,7 +18,7 @@ And also of **[CertScope](https://github.com/marcosblg/certscope)**, for TLS cer
 
 🌐 **In English and Spanish**: it opens in your browser's language and the **EN / ES** button switches it.
 
-> 🆕 **v1.6** (October 16, 2026): now in English too. On top of v1.4: undo with Ctrl+Z. On top of v1.3: DHCP reservations shown with their owner even when the device is off, and the pool read from the server itself. A MikroTik `/export` brings everything at once. [See the changelog](CHANGELOG.md#whats-new-in-subnetscope)
+> 🆕 **v1.7** (November 27, 2026): subnets from /8 to /15, as collapsible /16 blocks. On top of v1.6: now in English too. On top of v1.4: undo with Ctrl+Z. On top of v1.3: DHCP reservations shown with their owner even when the device is off, and the pool read from the server itself. A MikroTik `/export` brings everything at once. [See the changelog](CHANGELOG.md#whats-new-in-subnetscope)
 
 Nothing to install or download: the link opens the tool with a sample office. Hit **▶ Ver demo** for the guided tour.
 
@@ -30,14 +30,14 @@ Nothing to install or download: the link opens the tool with a sample office. Hi
 
 **VLANs and subnets**
 - VLANs with ID, name, color and description.
-- Subnets in CIDR notation, from /16 to /30, each linked to its VLAN, with optional gateway, DNS servers and DHCP range.
+- Subnets in CIDR notation, from /8 to /30, each linked to its VLAN, with optional gateway, DNS servers and DHCP range.
 - Validates the CIDR (type `192.168.1.5/24` and it suggests `192.168.1.0/24`) and **warns when two subnets overlap**.
 - Suggests the first usable IP as the gateway when you create a subnet.
 - **Split a subnet** into equal parts (a /23 into two /24s, a /24 into four /26s…): the preview doubles as a subnet calculator and, if you apply it, hosts, gateway and DHCP range are distributed.
 
 **One cell per IP**
 - Every subnet is drawn as a grid, and each cell is colored by state: free, assigned, reserved, DHCP range, gateway, network and broadcast.
-- Subnets larger than /24 are split into **collapsible /24 blocks**, each with its own count and usage bar.
+- Subnets larger than /24 are split into **collapsible /24 blocks**, each with its own count and usage bar; those larger than /16 first into /16 blocks, each holding its /24s.
 - **Click a cell** to open its card: device name, type (server, switch, printer, PC, camera, AP, VM or other), MAC and note, with buttons to assign, reserve or release.
 - Hovering already pops up a quick hint with the IP and the device.
 - The card can be dragged by its header if it covers the cell you want to see.

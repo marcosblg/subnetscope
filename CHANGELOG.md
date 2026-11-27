@@ -2,6 +2,13 @@
 
 # Novedades de SubnetScope
 
+## v1.7 — 27 de noviembre de 2026
+
+Pedido en la issue [#2](https://github.com/marcosblg/subnetscope/issues/2): subredes mayores de /16.
+
+- **Subredes de /8 a /15** (antes el mínimo era /16). No se dibujan millones de casillas: se ven en **bloques /16 plegables**, cada uno con su recuento y su barra de uso, y dentro de cada uno sus bloques /24. Buscar una IP o «Siguiente IP libre» abren el bloque que toca.
+- El CSV neutraliza también los textos que empiezan por `＝`, `＋`, `－` o `＠` de ancho completo.
+
 ## v1.6 — 16 de octubre de 2026
 
 - **Inglés**: la aplicación sale en inglés si el navegador está en inglés, y con el botón EN / ES se cambia cuando quieras. Los datos que escribes no se tocan; los de ejemplo, sí.
@@ -61,6 +68,13 @@ Primera versión pública.
 ---
 
 # What's new in SubnetScope
+
+## v1.7 — November 27, 2026
+
+Requested in issue [#2](https://github.com/marcosblg/subnetscope/issues/2): subnets larger than /16.
+
+- **Subnets from /8 to /15** (the minimum used to be /16). No millions of cells: they show as **collapsible /16 blocks**, each with its own count and usage bar, holding its /24 blocks. Searching an IP or "Next free IP" opens the right block.
+- The CSV also neutralizes text starting with full-width `＝`, `＋`, `－` or `＠`.
 
 ## v1.6 — October 16, 2026
 

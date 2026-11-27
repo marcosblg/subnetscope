@@ -148,6 +148,7 @@ body.noside #stage{left:0}
 .blk-h .bar{width:130px;flex:0 0 auto}
 .blk-h.hashit{border-color:var(--gold);box-shadow:0 0 0 2px #ffd16655}
 .blk .cells{margin:7px 0 10px}
+.blk .sub{margin:6px 0 10px 18px}
 .cells{display:grid;gap:3px;align-items:center;justify-content:start}
 .rl{font-family:var(--m);font-size:9.5px;color:var(--tx3);text-align:right;padding-right:6px}
 .c{width:var(--cs);height:var(--cs);border-radius:4px;background:var(--port);border:1.5px solid var(--portb);font-size:9px;font-weight:700;font-family:var(--m);color:var(--portx);display:grid;place-items:center;position:relative;cursor:pointer;user-select:none;transition:transform .08s,box-shadow .12s,opacity .15s}
@@ -597,7 +598,10 @@ const I18N=(()=>{
 "El ID de VLAN tiene que estar entre 1 y 4094": "The VLAN ID must be between 1 and 4094",
 "¿Eliminar la VLAN": "Delete VLAN",
 "Nueva subred": "New subnet",
-"Red (CIDR, de /16 a /30)": "Network (CIDR, /16 to /30)",
+"Red (CIDR, de /8 a /30)": "Network (CIDR, /8 to /30)",
+"Subredes de /8 a /15 (antes el mínimo era /16): se ven en bloques /16 plegables y, dentro de cada uno, sus bloques /24. Pedido en la issue #2.": "Subnets from /8 to /15 (the minimum used to be /16): they show as collapsible /16 blocks, each holding its /24 blocks. Requested in issue #2.",
+"27 de noviembre de 2026": "November 27, 2026",
+"Abre un bloque /16 para ver sus 256 bloques /24.": "Open a /16 block to see its 256 /24 blocks.",
 "VLAN": "VLAN",
 "Nombre o descripción": "Name or description",
 "Usuarios planta 1, Servidores CPD…": "Floor 1 users, Server room servers…",
@@ -608,7 +612,7 @@ const I18N=(()=>{
 "Puerta de enlace IPv6": "IPv6 gateway",
 "Escribe la dirección de red y el prefijo.": "Type the network address and the prefix.",
 "Formato incorrecto: escribe la red y el prefijo, p. ej. 192.168.10.0/24": "Wrong format: type the network and the prefix, e.g. 192.168.10.0/24",
-"El prefijo tiene que estar entre /16 y /30": "The prefix must be between /16 and /30",
+"El prefijo tiene que estar entre /8 y /30": "The prefix must be between /8 and /30",
 "El prefijo IPv6 tiene que estar entre /16 y /128": "The IPv6 prefix must be between /16 and /128",
 "Formato del prefijo IPv6: 2001:db8:10::/64": "IPv6 prefix format: 2001:db8:10::/64",
 "DNS no válido:": "Invalid DNS:",
@@ -941,9 +945,10 @@ const I18N=(()=>{
  [/^PC-USUARIO-(\d+)$/,"PC-USER-$1"],
  [/^PORTATIL-(\d+)$/,"LAPTOP-$1"],
  [/^INVITADO-(\d+)$/,"GUEST-$1"],
- [/^(\d+) \/ (\d+) usadas$/,"$1 / $2 used"],
- [/^quedan (\d+) libres?$/,"$1 left free"],
- [/^· quedan (\d+) libres?$/,"· $1 left free"],
+ [/^(\d+(?:\.\d+)*) \/ (\d+(?:\.\d+)*) usadas$/,"$1 / $2 used"],
+ [/^quedan (\d+(?:\.\d+)*) libres?$/,"$1 left free"],
+ [/^· quedan (\d+(?:\.\d+)*) libres?$/,"· $1 left free"],
+ [/^se verá en (\d+) bloques \/16 de 256 bloques \/24$/,"shown as $1 /16 blocks of 256 /24 blocks"],
  [/^(\d+) libres?$/,"$1 free"],
  [/^(\d+) sel\.$/,"$1 sel."],
  [/^(\d+) VLAN · (\d+) subred(es)? · (\d+) IPs? documentadas?$/,"$1 VLAN · $2 subnet$3 · $4 documented IPs"],
@@ -1099,7 +1104,7 @@ function parseCIDR(t){
   if(!m)return {err:"Formato incorrecto: escribe la red y el prefijo, p. ej. 192.168.10.0/24"};
   const ip=ip2n(m[1]),len=+m[2];
   if(ip==null)return {err:m[1]+" no es una dirección IPv4 válida"};
-  if(len<16||len>30)return {err:"El prefijo tiene que estar entre /16 y /30"};
+  if(len<8||len>30)return {err:"El prefijo tiene que estar entre /8 y /30"};
   const size=2**(32-len),net=Math.floor(ip/size)*size;
   if(net!==ip)return {err:`${m[1]} no es la dirección de red de un /${len}: la correcta es ${n2ip(net)}/${len}`,fix:n2ip(net)+"/"+len};
   return {net,len,size,bc:net+size-1,cidr:n2ip(net)+"/"+len};
@@ -1107,6 +1112,8 @@ function parseCIDR(t){
 const PC={};
 const P=s=>PC[s.cidr]||(PC[s.cidr]=parseCIDR(s.cidr));
 const overlap=(a,b)=>a.net<=b.bc&&b.net<=a.bc;
+// bloques abiertos de entrada: el primer /24 y, si la red es mayor de /16, el primer /16 ("g0")
+const open0=len=>len<16?{g0:true,0:true}:len<24?{0:true}:{};
 function normMac(s){
   s=String(s||"").trim();
   if(/[^0-9a-f:.\-\s]/i.test(s))return null;
@@ -1276,7 +1283,7 @@ function migrate(d){
     const lz=s.leases&&typeof s.leases==="object"?s.leases:{};s.leases={};
     Object.keys(lz).forEach(k=>{const l=lz[k],ip=ipOk(k,r.net,r.bc);if(!l||typeof l!=="object"||!ip)return;
       s.leases[ip]={mac:normMac(l.mac)||"",name:str(l.name).slice(0,80),exp:Math.max(0,+l.exp||0)};});
-    const open={};if(s.open&&typeof s.open==="object")Object.keys(s.open).forEach(k=>{if(/^\d+$/.test(k)&&s.open[k])open[k]=true;});
+    const open={};if(s.open&&typeof s.open==="object")Object.keys(s.open).forEach(k=>{if(/^g?\d+$/.test(k)&&s.open[k])open[k]=true;});
     s.open=open;s.fold=!!s.fold;
   });
   const ipAny=x=>ip2n(x)!=null?n2ip(ip2n(x)):(ip6n(x)!=null?n2ip6(ip6n(x)):"");
@@ -1525,16 +1532,23 @@ function netNode(s,i){
   if(s.fold)return d;
   const body=d.querySelector(".net-body");
   if(p.len>=24){body.appendChild(cellsNode(s,p.net,p.bc));if(s.v6)body.appendChild(v6Node(s));return d;}
-  const nb=p.size/256;
-  for(let b=0;b<nb;b++){
-    const lo=p.net+b*256,hi=lo+255,bs=stats(s,lo,hi),open=!!s.open[b];
+  // cabecera plegable de un tramo: key "g<n>" para un /16, "<n>" para un /24 (n cuenta desde el inicio de la subred)
+  const blk=(key,lo,size,len,inner)=>{
+    const hi=lo+size-1,bs=stats(s,lo,hi),open=!!s.open[key];
     const w=document.createElement("div");w.className="blk";
     const hit=hits.size&&[...hits].some(k=>{const a=k.split("|");return a[0]===s.id&&+a[1]>=lo&&+a[1]<=hi;});
-    w.innerHTML=`<button class="blk-h${hit?" hashit":""}" data-act="blk" data-b="${b}"><span class="ar">${open?"▾":"▸"}</span>
-      <b>${n2ip(lo)}/24</b><span class="k">${counterText(bs)} · ${bs.free?"quedan "+bs.free+" libres":"sin libres"}</span>${barHTML(bs)}</button>`;
-    if(open)w.appendChild(cellsNode(s,lo,hi));
-    body.appendChild(w);
-  }
+    w.innerHTML=`<button class="blk-h${hit?" hashit":""}" data-act="blk" data-b="${key}"><span class="ar">${open?"▾":"▸"}</span>
+      <b>${n2ip(lo)}/${len}</b><span class="k">${counterText(bs)} · ${bs.free?"quedan "+bs.free+" libres":"sin libres"}</span>${barHTML(bs)}</button>`;
+    if(open)w.appendChild(inner(lo,hi));
+    return w;
+  };
+  const blocks24=(lo0,n)=>{const f=document.createDocumentFragment();
+    for(let k=0;k<n;k++){const b=(lo0-p.net)/256+k;f.appendChild(blk(String(b),lo0+k*256,256,24,(lo,hi)=>cellsNode(s,lo,hi)));}
+    return f;};
+  if(p.len<16){                                     // de /8 a /15: primero bloques /16, dentro sus 256 /24
+    body.insertAdjacentHTML("beforeend",`<div class="hint" style="margin:0 0 6px">Abre un bloque /16 para ver sus 256 bloques /24.</div>`);
+    for(let g=0;g<p.size/65536;g++)body.appendChild(blk("g"+g,p.net+g*65536,65536,16,lo=>{const d=document.createElement("div");d.className="sub";d.appendChild(blocks24(lo,256));return d;}));
+  }else body.appendChild(blocks24(p.net,p.size/256));
   if(s.v6)body.appendChild(v6Node(s));
   return d;
 }
@@ -1796,6 +1810,7 @@ function reveal(s,n){
   let ch=false;const p=P(s);
   if(s.fold){s.fold=false;ch=true;}
   if(p.len<24){const b=Math.floor((n-p.net)/256);if(!s.open[b]){s.open[b]=true;ch=true;}}
+  if(p.len<16){const g="g"+Math.floor((n-p.net)/65536);if(!s.open[g]){s.open[g]=true;ch=true;}}
   if(ch){save();render();}
   return cellNode(s.id,n);
 }
@@ -1834,7 +1849,7 @@ function handleAct(btn){
   if(!s)return;
   const i=S.subnets.indexOf(s);
   if(act==="fold"){s.fold=!s.fold;save();render();}
-  if(act==="blk"){const b=+btn.dataset.b;s.open[b]=!s.open[b];if(!s.open[b])delete s.open[b];save();render();}
+  if(act==="blk"){const b=btn.dataset.b;s.open[b]=!s.open[b];if(!s.open[b])delete s.open[b];save();render();}
   if(act==="next"){
     const n=nextFree(s);
     if(n==null)toast("No quedan IPs libres en "+s.cidr+" (fuera del rango DHCP)");
@@ -2100,7 +2115,7 @@ function editSubnet(s){
   modal.innerHTML=`<h3>${isNew?"Nueva subred":"Editar subred "+esc(s.cidr)}</h3>
   <div class="body">
     <div class="grid2">
-      <div class="fld"><label>Red (CIDR, de /16 a /30)</label><input id="n_cidr" class="mono" value="${esc(s.cidr)}" placeholder="192.168.10.0/24" autocomplete="off"></div>
+      <div class="fld"><label>Red (CIDR, de /8 a /30)</label><input id="n_cidr" class="mono" value="${esc(s.cidr)}" placeholder="192.168.10.0/24" autocomplete="off"></div>
       <div class="fld"><label>VLAN</label><select id="n_vlan"><option value="">— sin VLAN —</option>
         ${vs.map(v=>`<option value="${v.id}"${s.vlan===v.id?" selected":""}>${v.vid} · ${esc(v.name)}</option>`).join("")}</select></div>
     </div>
@@ -2130,7 +2145,7 @@ function editSubnet(s){
     if(r.err){h.innerHTML=`<span class="bad">${esc(r.err)}</span>${r.fix?` <button class="btn sm" id="n_fix">Usar ${r.fix}</button>`:""}`;return;}
     const ov=S.subnets.filter(x=>x.id!==s.id&&overlap(r,P(x)));
     h.innerHTML=`Red <b>${n2ip(r.net)}</b> · máscara <b>${maskOf(r.len)}</b> · broadcast ${n2ip(r.bc)}<br>
-      <b>${fmt(r.size-2)}</b> IPs útiles: ${n2ip(r.net+1)} – ${n2ip(r.bc-1)}${r.len<24?` · se verá en ${r.size/256} bloques /24`:""}`+
+      <b>${fmt(r.size-2)}</b> IPs útiles: ${n2ip(r.net+1)} – ${n2ip(r.bc-1)}${r.len<16?` · se verá en ${r.size/65536} bloques /16 de 256 bloques /24`:r.len<24?` · se verá en ${r.size/256} bloques /24`:""}`+
       (ov.length?`<div class="bad" style="margin-top:4px">⚠ Se solapa con ${ov.map(x=>esc(x.cidr)).join(", ")}</div>`:"");
     $("#n_gw").placeholder="p. ej. "+n2ip(r.net+1);
     $("#n_d0").placeholder="p. ej. "+n2ip(Math.min(r.bc-1,r.net+Math.max(2,Math.floor(r.size*.4))));
@@ -2179,7 +2194,7 @@ function editSubnet(s){
     lost6.forEach(a=>delete s.hosts6[a]);s.v6=r6?r6.cidr:"";s.gw6=g6;
     Object.keys(s.leases).forEach(ip=>{const q=ip2n(ip);if(q<=r.net||q>=r.bc)delete s.leases[ip];});
     Object.keys(s.dresv).forEach(ip=>{const q=ip2n(ip);if(q<=r.net||q>=r.bc)delete s.dresv[ip];});
-    if(changed)s.open=r.len<24?{0:true}:{};
+    if(changed)s.open=open0(r.len);
     if(isNew)S.subnets.push(s);
     save();closeModal();render();
     const nn=netsEl.querySelector(`.net[data-s="${s.id}"]`);if(nn){nn.scrollIntoView({block:"nearest",behavior:"smooth"});flash(nn);}
@@ -2230,7 +2245,7 @@ function splitSubnet(s){
     const snap=snapDB(),g=ip2n(s.gw),d0=ip2n(s.dhcpFrom),d1=ip2n(s.dhcpTo);
     const parts=pl.map((x,k)=>{
       const n={id:nid("n"),cidr:x.cidr,name:s.name?s.name+" ("+(k+1)+"/"+pl.length+")":"",vlan:s.vlan,
-        gw:g!=null&&g>x.net&&g<x.bc?s.gw:"",dns:s.dns,dhcpFrom:"",dhcpTo:"",hosts:{},open:x.len<24?{0:true}:{},fold:false,
+        gw:g!=null&&g>x.net&&g<x.bc?s.gw:"",dns:s.dns,dhcpFrom:"",dhcpTo:"",hosts:{},open:open0(x.len),fold:false,
         v6:k===0?s.v6:"",gw6:k===0?s.gw6:"",hosts6:k===0?s.hosts6:{},leases:{},dresv:{}};
       Object.keys(s.leases).forEach(ip=>{const q=ip2n(ip);if(q>x.net&&q<x.bc)n.leases[ip]=s.leases[ip];});
       Object.keys(s.dresv).forEach(ip=>{const q=ip2n(ip);if(q>x.net&&q<x.bc)n.dresv[ip]=s.dresv[ip];});
@@ -2611,11 +2626,11 @@ function expCSV(){
       const l=s.leases[ip];rows.push([si.name,v?v.vid:"",v?v.name:"",s.cidr,ip,leaseOn(s,ip)?ST.lease.n:"Concesión caducada",l.name,"",l.mac,"DHCP: "+leaseTxt(l)]);});
     if(s.v6)hostRows6(s).forEach(r=>rows.push([si.name,v?v.vid:"",v?v.name:"",s.v6,r.ip,r.est,r.name,r.type,r.mac,r.note]));
   }));
-  const qq=v=>{let t=String(v);if(/^[=+\-@\t\r]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"';};   // evita formulas al abrirlo en Excel
-  const txt="\uFEFF"+[head.map(T),...rows].map(r=>r.map(qq).join(";")).join("\r\n");
+  const txt="\uFEFF"+[head.map(T),...rows].map(r=>r.map(csvQ).join(";")).join("\r\n");
   deliver(new Blob([txt],{type:"text/csv;charset=utf-8"}),"ips-"+scopeName()+"-"+stamp()+".csv","txt",txt);
 }
-const csvQ=v=>{let t=String(v);if(/^[=+\-@\t\r]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"';};
+// evita formulas al abrirlo en Excel (tambien con los signos de ancho completo)
+const csvQ=v=>{let t=String(v);if(/^[=+\-@\t\r＝＋－＠]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"';};
 function expNAT(){
   const head=["Sede","IP pública","Puerto público","Protocolo","IP interna","Puerto interno","Equipo","Descripción"],rows=[];
   scopeSites().forEach(si=>si.state.nat.forEach(r=>{
@@ -2639,8 +2654,8 @@ function drawBlocks(s){
   if(p.len>=24)return [{lo:p.net,hi:p.bc}];
   const out=[];let skip=0;
   for(let b=0;b<p.size/256;b++){
-    const lo=p.net+b*256,hi=lo+255,st=stats(s,lo,hi);
-    if((s.open[b]||st.used||st.dh)&&out.length<16)out.push({lo,hi,b:true});else skip++;
+    const lo=p.net+b*256,hi=lo+255,st=out.length<16&&stats(s,lo,hi);
+    if(st&&(s.open[b]||st.used||st.dh))out.push({lo,hi,b:true});else skip++;
   }
   if(!out.length){out.push({lo:p.net,hi:p.net+255,b:true});skip--;}
   if(skip>0)out.push({skip});
@@ -3213,7 +3228,7 @@ const TOUR=[
  {t:"Contador por subred y botón <b>Siguiente IP libre</b>: te lleva directo a ella",
   f:()=>{closePop();const s=tNet(0),n=nextFree(s);if(n!=null)goTo(s.id,n,true);}},
  {t:"Las redes mayores de /24 se parten en <b>bloques /24 plegables</b>",
-  f:()=>{closePop();const s=S.subnets.find(x=>P(x).len<24);if(!s)return;
+  f:()=>{closePop();const s=S.subnets.find(x=>P(x).len<24&&P(x).len>=16);if(!s)return;
      if(!s.open[1]){s.open[1]=true;tourBack.opened=s.id;render();}
      const nn=netsEl.querySelector(`.net[data-s="${s.id}"]`);if(nn)nn.scrollIntoView({block:"start"});}},
  {t:"<b>Buscador</b> por IP, nombre de equipo o MAC: resalta la casilla al momento",
@@ -3294,8 +3309,10 @@ document.addEventListener("click",ev=>{
 addEventListener("beforeunload",ev=>{if(!lsOK&&!fileHandle){ev.preventDefault();ev.returnValue="";}});
 
 /* ---------- versión y novedades ---------- */
-const VERSION="1.6";
+const VERSION="1.7";
 const NEWS=[
+ {v:"1.7",d:"27 de noviembre de 2026",items:[
+   "Subredes de /8 a /15 (antes el mínimo era /16): se ven en bloques /16 plegables y, dentro de cada uno, sus bloques /24. Pedido en la issue #2."]},
  {v:"1.6",d:"16 de octubre de 2026",items:[
    "Inglés: la aplicación sale en inglés si el navegador está en inglés, y con el botón EN / ES se cambia cuando quieras. Los datos que escribes no se tocan; los de ejemplo, sí."]},
  {v:"1.4",d:"14 de octubre de 2026",items:[

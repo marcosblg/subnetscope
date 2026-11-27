@@ -18,7 +18,7 @@ Y también de **[CertScope](https://github.com/marcosblg/certscope)**, para los 
 
 🌐 **En español y en inglés**: sale en el idioma de tu navegador y se cambia con el botón **EN / ES**.
 
-> 🆕 **v1.6** (16 de octubre de 2026): ahora también en inglés. Viene de la v1.4: deshacer con Ctrl+Z. Viene de la v1.3: reservas del DHCP con su dueño aunque el equipo no esté encendido, y el pool leído del propio servidor. Con un `/export` de MikroTik sale todo de golpe. [Ver las novedades](CHANGELOG.md)
+> 🆕 **v1.7** (27 de noviembre de 2026): subredes de /8 a /15, en bloques /16 plegables. Viene de la v1.6: también en inglés. Viene de la v1.4: deshacer con Ctrl+Z. Viene de la v1.3: reservas del DHCP con su dueño aunque el equipo no esté encendido, y el pool leído del propio servidor. Con un `/export` de MikroTik sale todo de golpe. [Ver las novedades](CHANGELOG.md)
 
 No hay que instalar ni descargar nada: el enlace abre la herramienta con una oficina de ejemplo. Pulsa **▶ Ver demo** para la visita guiada.
 
@@ -30,14 +30,14 @@ No hay que instalar ni descargar nada: el enlace abre la herramienta con una ofi
 
 **VLANs y subredes**
 - VLANs con ID, nombre, color y descripción.
-- Subredes en notación CIDR, de /16 a /30, cada una asociada a su VLAN, con puerta de enlace, DNS y rango DHCP opcionales.
+- Subredes en notación CIDR, de /8 a /30, cada una asociada a su VLAN, con puerta de enlace, DNS y rango DHCP opcionales.
 - Comprueba que el CIDR es correcto (si escribes `192.168.1.5/24` te propone `192.168.1.0/24`) y **avisa si dos subredes se solapan**.
 - Propone la primera IP útil como puerta de enlace al crear una subred.
 - **Dividir una subred** en partes iguales (una /23 en dos /24, una /24 en cuatro /26…): la vista previa hace de calculadora y, si la aplicas, reparte las IPs, la puerta de enlace y el rango DHCP.
 
 **Una casilla por IP**
 - Cada subred se dibuja como una cuadrícula y cada casilla tiene el color de su estado: libre, asignada, reservada, rango DHCP, puerta de enlace, red y broadcast.
-- Las subredes mayores de /24 se parten en **bloques /24 plegables**, cada uno con su recuento y su barra de uso.
+- Las subredes mayores de /24 se parten en **bloques /24 plegables**, cada uno con su recuento y su barra de uso; las mayores de /16, primero en bloques /16 y dentro de cada uno sus /24.
 - **Clic en una casilla** y se abre su ficha: nombre del equipo, tipo (servidor, switch, impresora, PC, cámara, AP, VM u otro), MAC y nota, con botones para asignar, reservar o liberar.
 - Al pasar el ratón por encima ya sale un aviso rápido con la IP y el equipo.
 - La ficha se arrastra por su cabecera si tapa la casilla que quieres ver.
