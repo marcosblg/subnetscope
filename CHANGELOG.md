@@ -2,6 +2,10 @@
 
 # Novedades de SubnetScope
 
+## v1.8 — 9 de diciembre de 2026
+
+- Lista para InfraScope, la versión de escritorio: dentro de ella los datos se guardan en un archivo de tu equipo. En la web todo sigue igual.
+
 ## v1.7 — 27 de noviembre de 2026
 
 Pedido en la issue [#2](https://github.com/marcosblg/subnetscope/issues/2): subredes mayores de /16.
@@ -68,6 +72,10 @@ Primera versión pública.
 ---
 
 # What's new in SubnetScope
+
+## v1.8 — December 9, 2026
+
+- Ready for InfraScope, the desktop version: inside it your data is saved to a file on your computer. On the web nothing changes.
 
 ## v1.7 — November 27, 2026
 
